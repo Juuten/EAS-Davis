@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Dashboard Capstone — Sales</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <style>
+      /* TAB BAR */
+      .tab-bar {
+        position: sticky;
+        top: 0;
+        z-index: 999;
+        background: var(--nav-bg, #1a1d23);
+        display: flex;
+        align-items: stretch;
+        border-bottom: 2px solid var(--nav-border, #2d3140);
+        padding: 0 24px;
+        gap: 0;
+        transition:
+          background 0.3s,
+          border-color 0.3s;
+      }
+      .tab-bar-brand {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        color: var(--nav-muted, #94a3b8);
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        padding-right: 20px;
+        border-right: 1px solid var(--nav-border, #2d3140);
+        margin-right: 8px;
+        white-space: nowrap;
+      }
+      .tab-btn {
+        padding: 12px 18px;
+        border: none;
+        background: transparent;
+        color: var(--nav-text, #6b7280);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        border-bottom: 3px solid transparent;
+        margin-bottom: -2px;
+        transition: all 0.15s;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .tab-btn:hover {
+        color: var(--nav-hover, #e2e5ea);
+      }
+      .tab-btn.active {
+        color: var(--nav-active, #ffffff);
+        border-bottom-color: var(--blue, #2563eb);
+      }
+      .tab-btn.active.tab-tableau {
+        border-bottom-color: #e8762d;
+        color: #e8762d;
+      }
+
+      /* Tombol Tema */
+      .theme-toggle-btn {
+        margin-left: auto;
+        color: var(--nav-text);
+      }
+      .theme-toggle-btn:hover {
+        color: var(--nav-active);
+      }
+
+      .tab-badge {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 2px 7px;
+        border-radius: 10px;
+        background: var(--nav-border, #2d3140);
+        color: var(--nav-muted, #94a3b8);
+      }
+      .tab-btn.active .tab-badge {
+        background: var(--blue, #2563eb);
+        color: #fff;
+      }
+      .tab-btn.active.tab-tableau .tab-badge {
+        background: #e8762d;
+        color: #fff;
+      }
+      .chart-legend .legend-dot.anomaly {
+        margin-left: 12px;
+      }
+      .alert-panel {
+        margin-bottom: 16px;
+      }
+
+      .alert-tab-content {
+        display: none;
+      }
+
+      .alert-tab-content.active {
+        display: block;
+      }
+
+      #panel-ai {
+        display: block;
+      }
+      #panel-tableau {
+        display: none;
+        background: var(--surface2);
+        transition: background 0.3s;
+      }
+      .tableau-wrap {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px 24px 32px;
+      }
+      .tableau-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .tableau-header h2 {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text);
+        transition: color 0.3s;
+      }
+      .tableau-header p {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 3px;
+        transition: color 0.3s;
+      }
+      .tableau-link {
+        font-size: 12px;
+        color: #e8762d;
+        text-decoration: none;
+        border: 1px solid #e8762d;
+        padding: 6px 14px;
+        border-radius: 6px;
+        transition: all 0.15s;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .tableau-link:hover {
+        background: #e8762d;
+        color: #fff;
+      }
+      .tableau-iframe-wrap {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        transition:
+          background 0.3s,
+          border-color 0.3s;
+      }
+      .tableau-iframe-wrap iframe {
+        width: 100%;
+        border: none;
+        display: block;
+        min-height: 720px;
+      }
+      .tableau-note {
+        margin-top: 12px;
+        font-size: 11px;
+        color: var(--subtle);
+        text-align: center;
+      }
+
+      .category-table {
+        padding-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="tab-bar">
+      <div class="tab-bar-brand">Sales per Category</div>
+      <button class="tab-btn active" id="tab-ai" onclick="switchTab('ai')">
+        &#x1F916; AI Dashboard
+        <span class="tab-badge">D3 + LLM</span>
+      </button>
+      <button class="tab-btn tab-tableau" id="tab-tableau" onclick="switchTab('tableau')">
+        &#x1F4CA; Tableau
+        <span class="tab-badge">Tableau Public</span>
+      </button>
+
+      <button class="tab-btn theme-toggle-btn" id="theme-toggle" title="Ganti Mode Terang/Gelap">🌓 Mode</button>
+    </nav>
+
+    <div id="panel-tableau">
+      <div class="tableau-wrap">
+        <div class="tableau-header">
+          <div>
+            <h2>Dashboard Sales — Tableau Public</h2>
+            <p>Visualisasi interaktif dengan filter, drill-down, dan tooltip. Klik elemen chart untuk cross-filter.</p>
+          </div>
+          <a class="tableau-link" href="https://public.tableau.com/views/DashboardforEAS/Dashboard1?:language=en-US&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link" target="_blank" rel="noopener">
+            Buka di Tableau Public &#x2197;
+          </a>
+        </div>
+        <div class="tableau-iframe-wrap">
+          <iframe
+            id="tableau-iframe"
+            src=""
+            data-src="https://public.tableau.com/views/DashboardforEAS/Dashboard1?:embed=y&:showVizHome=n"
+            allowfullscreen
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+          >
+          </iframe>
+        </div>
+        <p class="tableau-note">Dashboard dibuat dengan Tableau Public &nbsp;·&nbsp; Dataset: Sales per Category &nbsp;·&nbsp; Gunakan filter di atas untuk eksplorasi interaktif</p>
+      </div>
+    </div>
+
+    <div id="panel-ai">
+      <section class="zone zone-setup">
+        <div class="zone-inner">
+          <div class="zone-kicker">Sales per Category Analytics &nbsp;·&nbsp; AI-Generated Narrative</div>
+          <h1 id="narrative-title">Analisis Data Siap</h1>
+          <div class="summary-cards" id="summary-cards"></div>
+          <p id="setup-text" class="zone-desc">Ringkasan singkat dataset dan metrik utama ditampilkan di sini.</p>
+        </div>
+      </section>
+
+      <section class="zone zone-conflict">
+        <div class="zone-inner">
+          <div class="zone-kicker conflict">Conflict &nbsp;·&nbsp; Anomali Terdeteksi</div>
+          <p id="conflict-text" class="zone-desc">Deteksi anomali dan indikator risiko akan muncul di sini setelah analisis.</p>
+
+          <div class="alert-panel" id="alert-panel">
+            <div class="alert-panel-header">
+              <div class="aph-left">
+                <span class="alert-icon">🚨</span>
+                <span class="alert-title">Anomali Terdeteksi</span>
+                <span class="severity-badge severe" id="badge-severe">0 Kritis</span>
+                <span class="severity-badge warning" id="badge-warning">0 Peringatan</span>
+              </div>
+              <button id="btn-narrate" onclick="requestAlertNarration()">🤖 Narasi AI</button>
+            </div>
+            <div class="alert-tabs">
+              <button class="alert-tab active" onclick="switchAlertTab('raw', this)">Data Anomali</button>
+              <button class="alert-tab" onclick="switchAlertTab('ai', this)">Narasi AI</button>
+            </div>
+            <div id="alert-tab-raw" class="alert-tab-content active"></div>
+            <div id="alert-tab-ai" class="alert-tab-content">
+              <div id="ai-narration-output">
+                <p class="placeholder-text">Klik "Narasi AI" untuk ringkasan singkat dan rekomendasi terkait anomali.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="conflict-charts-grid">
+            <div class="chart-card chart-card-wide">
+              <div class="chart-card-title" id="chart-title-subcat">Profit Margin per Sub-Kategori</div>
+              <div class="chart-legend"><span class="legend-dot normal"></span> Normal <span class="legend-dot anomaly"></span> Anomali</div>
+              <div id="chart-subcat"></div>
+            </div>
+
+            <div class="chart-side-col">
+              <div class="chart-card">
+                <div class="chart-card-title">Sales per Kategori</div>
+                <div id="chart-category"></div>
+              </div>
+              <div class="chart-card">
+                <div class="chart-card-title">Profit per Region</div>
+                <div id="chart-region"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="extended-charts-grid">
+            <div class="chart-card">
+              <div class="chart-card-title">Sales vs Profit (Scatter)</div>
+              <div class="chart-card-sub">Sebaran margin produk</div>
+              <div id="chart-scatter"></div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-card-title">Tren Sales & Profit</div>
+              <div class="chart-card-sub">Performa per bulan</div>
+              <div id="chart-trend"></div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-card-title">Top 10 Products</div>
+              <div class="chart-card-sub">Berdasarkan kontribusi Sales</div>
+              <div id="chart-top-products"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="zone zone-resolution">
+        <div class="zone-inner">
+          <div class="zone-kicker resolution">Resolution &nbsp;·&nbsp; Insight &amp; Rekomendasi</div>
+          <p id="resolution-text" class="zone-desc">Insight dan rekomendasi praktis akan muncul di bagian ini setelah Anda meminta insight.</p>
+
+          <div class="resolution-grid">
+            <div class="insight-card">
+              <div class="insight-header">
+                <h3>🤖 AI Insight</h3>
+                <span class="model-badge" id="model-badge"></span>
+              </div>
+              <div id="insight-output" class="insight-output">
+                <p class="insight-placeholder">Klik "Minta Insight" untuk mendapatkan insight AI yang actionable.</p>
+              </div>
+              <div class="insight-input-wrap">
+                <textarea id="custom-question" placeholder="Tanya sesuatu tentang data ini..." rows="2"></textarea>
+                <button id="btn-insight" onclick="requestInsight()">Minta Insight →</button>
+              </div>
+              <div class="quick-questions">
+                <p class="qq-label">Cepat:</p>
+                <button class="qbtn" onclick="quickAsk('Kategori mana yang harus diprioritaskan untuk meningkatkan profit?')">Prioritas profit?</button>
+                <button class="qbtn" onclick="quickAsk('Region mana yang perlu perhatian khusus?')">Masalah region?</button>
+                <button class="qbtn" onclick="quickAsk('Apa rekomendasi konkret untuk 3 bulan ke depan?')">Rekomendasi?</button>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-card-title">Ringkasan Performa per Kategori</div>
+              <div id="category-table" class="category-table"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer class="dash-footer">
+      <span>Dataset: Sales &nbsp;·&nbsp; Powered by D3.js + AI</span>
+      <span id="footer-note">Model: <span id="footer-model"></span></span>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="aiInsight.js"></script>
+    <script src="anomalyDetector.js"></script>
+    <script src="storyEngine.js"></script>
+    <script src="app.js"></script>
+
+    <script>
+      // Logic Mode Terang/Gelap
+      const themeToggleBtn = document.getElementById("theme-toggle");
+      const currentTheme = localStorage.getItem("sales-theme") || "light";
+      document.documentElement.setAttribute("data-theme", currentTheme);
+
+      themeToggleBtn.addEventListener("click", () => {
+        let activeTheme = document.documentElement.getAttribute("data-theme");
+        let newTheme = activeTheme === "light" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", newTheme);
+        localStorage.setItem("sales-theme", newTheme);
+      });
+
+      // Render tabel ringkasan kategori
+      window.addEventListener("capstone-data-ready", function (e) {
+        const stats = e.detail;
+        const el = document.getElementById("category-table");
+        if (!el || !stats) return;
+
+        // Menggunakan CSS variables untuk rendering tabel agar adaptif di Dark Mode
+        el.innerHTML = `
+    <table style="width:100%; border-collapse:collapse; font-size:12px; color: var(--text);">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left; padding:6px 8px; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted);">Kategori</th>
+          <th style="text-align:right; padding:6px 8px; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted);">Sales</th>
+          <th style="text-align:right; padding:6px 8px; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted);">Profit</th>
+          <th style="text-align:right; padding:6px 8px; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted);">Margin</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${stats.categories
+          .map(
+            (c) => `
+          <tr style="border-bottom:1px solid var(--border-light);">
+            <td style="padding:8px;">${c.category}</td>
+            <td style="padding:8px; text-align:right; color:var(--blue);">$${(c.sales / 1000).toFixed(1)}K</td>
+            <td style="padding:8px; text-align:right; color:${c.profit >= 0 ? "var(--green)" : "var(--red)"};">$${(c.profit / 1000).toFixed(1)}K</td>
+            <td style="padding:8px; text-align:right; font-weight:700; color:${+c.margin >= 15 ? "var(--green)" : +c.margin >= 5 ? "var(--yellow)" : "var(--red)"};">${c.margin}%</td>
+          </tr>`,
+          )
+          .join("")}
+      </tbody>
+    </table>`;
+
+        const fm = document.getElementById("footer-model");
+        if (fm) fm.textContent = CONFIG.AI_PROVIDER === "ollama" ? CONFIG.OLLAMA_MODEL : CONFIG.GROQ_MODEL;
+      });
+
+      // Tab switching
+      function switchTab(tab) {
+        document.getElementById("tab-ai").classList.toggle("active", tab === "ai");
+        document.getElementById("tab-tableau").classList.toggle("active", tab === "tableau");
+        document.getElementById("panel-ai").style.display = tab === "ai" ? "block" : "none";
+        document.getElementById("panel-tableau").style.display = tab === "tableau" ? "block" : "none";
+
+        if (tab === "tableau") {
+          const iframe = document.getElementById("tableau-iframe");
+          if (!iframe.src || iframe.src === window.location.href) {
+            iframe.src = iframe.getAttribute("data-src");
+          }
+        }
+      }
+    </script>
+  </body>
+</html>
